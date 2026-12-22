@@ -26,6 +26,7 @@ routing/search/target/
 
 # Build target stamps
 .calc-stamp
+.cc-stamp
 .data-stamp
 .levelcheck-stamp
 .stagecheck-stamp

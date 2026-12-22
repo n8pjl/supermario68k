@@ -143,7 +143,7 @@ TAS_OBJDIR = $(BUILDDIR)/tas
 TAS_OBJS = $(addprefix $(TAS_OBJDIR)/,$(NAMES:.cpp=.o) tas.o)
 DEPS += $(TAS_OBJS:.o=.d)
 
-.PHONY: all clean data format maps stages typecheck verify-levels
+.PHONY: FORCE all clean data format maps stages typecheck verify-levels
 
 all: speedrun.js practice.js playback.js analysis.js routing.js routing-worker.js \
      routing-search.wasm tas.js tas-worker.js $(DIST)
@@ -222,9 +222,23 @@ data: .data-stamp
 # off the ground.
 $(SRCDIR)/compat/assets.o: .data-stamp
 
+# Which Emscripten compiled the objects, rewritten only when that changes. They
+# cannot be linked by a different one: embind's half of the glue is generated
+# from what its headers left in each object, and where the two disagree the link
+# still succeeds and the game throws on starting. The version is what is
+# compared because the installed files carry the package's dates, not the date
+# they were installed.
+CCSTAMP = .cc-stamp
+
+$(CCSTAMP): FORCE
+	@version="$$($(CC) --version)" || exit 1; \
+	echo "$$version" | cmp -s - $@ || echo "$$version" > $@
+
+FORCE:
+
 # CFLAGS and LDFLAGS live here, so a change to this file has to rebuild and
 # relink - the same reason the data and the headers are prerequisites.
-$(OBJS): Makefile
+$(OBJS) $(TAS_OBJS): Makefile $(CCSTAMP)
 
 # Order-only: the link also drops mario.wasm next to $@, so the directory has
 # to exist, but its timestamp must not force a relink.
@@ -235,7 +249,6 @@ $(TARGET): $(OBJS) Makefile | $(BUILDDIR)
 # is already up to date once $(TARGET) is, rather than having no rule.
 $(BUILDDIR)/mario.wasm: $(TARGET) ;
 
-$(TAS_OBJS): Makefile
 $(TAS_OBJDIR)/compat/assets.o: .data-stamp
 
 $(TAS_TARGET): $(TAS_OBJS) $(SRCDIR)/tas-runtime.js Makefile
@@ -353,6 +366,6 @@ verify-levels:
 
 clean:
 	rm -f $(OBJS) $(DEPS) .data-stamp $(LEVELCHECK) $(STAGECHECK) $(DIST) \
-	      $(MAPCHECK) $(TYPECHECK) speedrun.js practice.js playback.js analysis.js \
+	      $(MAPCHECK) $(TYPECHECK) $(CCSTAMP) speedrun.js practice.js playback.js analysis.js \
 	      routing.js routing-worker.js routing-search.wasm tas.js tas-worker.js
 	rm -rf $(OUTDIR) $(BUILDDIR) data $(SEARCH_CRATE)/target
