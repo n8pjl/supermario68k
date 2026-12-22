@@ -15,7 +15,7 @@ import {
   type Power,
   isEventKind,
 } from "../speedrun/events.ts";
-import { parseDuration, parseStamp } from "../speedrun/times.ts";
+import { parseDuration, parseInstant, parseStamp } from "../speedrun/times.ts";
 
 export type AttemptMode = "run" | "practice";
 
@@ -30,7 +30,7 @@ export interface Attempt {
   readonly mode: AttemptMode;
   readonly started: Temporal.ZonedDateTime;
   /** Null for an attempt the page closed on before it was over. */
-  readonly ended: Temporal.ZonedDateTime | null;
+  readonly ended: Temporal.Instant | null;
   readonly category: CategoryId | null;
   readonly route: string | null;
   readonly recording: boolean;
@@ -135,7 +135,7 @@ export function parseAttempt(value: unknown): Attempt | null {
     id,
     mode,
     started,
-    ended: parseStamp(value["ended"]),
+    ended: parseInstant(value["ended"]),
     category: isCategoryId(category) ? category : null,
     route: typeof route === "string" ? route : null,
     recording: value["recording"] === true,

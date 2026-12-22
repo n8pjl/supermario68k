@@ -90,7 +90,7 @@ interface Attempt {
   /** performance.now() at the start, which `at` is measured from. */
   readonly origin: number;
   /** Null while it is going, and for good if the page went before it ended. */
-  ended: Temporal.ZonedDateTime | null;
+  ended: Temporal.Instant | null;
   readonly category: CategoryId | null;
   route: string | null;
   readonly recording: boolean;
@@ -253,7 +253,7 @@ export class RunHistory {
     const open = this.#open;
     if (open === null) return;
 
-    open.ended = stamp();
+    open.ended = Temporal.Now.instant();
     if (run !== undefined) open.run = run;
     if (route !== undefined) open.route = route;
 

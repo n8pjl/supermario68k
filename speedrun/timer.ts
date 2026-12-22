@@ -32,7 +32,7 @@ import {
   timeAt,
   withRun,
 } from "./records.ts";
-import { duration, epoch, longer, shorter, stamp } from "./times.ts";
+import { duration, longer, shorter, stamp } from "./times.ts";
 
 export type RunState = "idle" | "running" | "finished" | "abandoned";
 
@@ -247,7 +247,7 @@ export class SpeedrunTimer {
    * - and adding an offset from one to a reading of the other would be a moment
    * nothing ever observed. Null where a split was skipped, and so never closed.
    */
-  #stamps: (Temporal.ZonedDateTime | null)[] = [];
+  #stamps: (Temporal.Instant | null)[] = [];
   /** When the run ended, on the same wall clock. Null until it has. */
   #endedAt: Temporal.ZonedDateTime | null = null;
   /** The split being run, one past the last once every split is closed. */
@@ -556,17 +556,16 @@ export class SpeedrunTimer {
     return {
       finished: this.#state === "finished",
       total: duration(this.#elapsed),
-      // The epoch stands for "nobody wrote a moment down", which is what a
-      // split that was skipped past has and what a run still going would have;
-      // see records.ts.
-      when: this.#endedAt ?? epoch(),
+      // Null while the run is still going, as it is for a split that was
+      // skipped past; see records.ts.
+      when: this.#endedAt,
       splits: this.#splits.map((split, i) => {
         const ms = this.#closed[i];
 
         return {
           id: split.id,
           at: ms === undefined || ms === null ? null : duration(ms),
-          when: this.#stamps[i] ?? epoch(),
+          when: this.#stamps[i] ?? null,
         };
       }),
     };
@@ -600,7 +599,7 @@ export class SpeedrunTimer {
     this.#elapsed = performance.now() - this.#origin;
 
     while (this.#at < at) this.#closed[this.#at++] = null;
-    this.#stamps[this.#at] = stamp();
+    this.#stamps[this.#at] = Temporal.Now.instant();
     this.#closed[this.#at++] = this.#elapsed;
 
     // The route is out of splits, so the run is over. What finishes a run is

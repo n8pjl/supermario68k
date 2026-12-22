@@ -195,7 +195,7 @@ export class SpeedrunSheet {
     // said again.
     this.#worlds.hidden = !anything || !entersMultipleWorlds(shown);
 
-    const day = pb === null ? null : formatDay(pb.when);
+    const day = pb === null || pb.when === null ? null : formatDay(pb.when);
 
     this.#best.textContent =
       pb === null

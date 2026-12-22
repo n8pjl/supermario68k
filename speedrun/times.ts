@@ -5,6 +5,11 @@
 // that one reading is a Temporal.Duration, including what is saved: durations
 // go to file in their own ISO 8601 form rather than as a count of milliseconds,
 // so an exported file says what its numbers are.
+//
+// Nothing here may reach for Temporal while it is being loaded: shell.js
+// imports the timer on every browser and only then asks whether Temporal is
+// there, and would be taken down before it could say that the browser is too
+// old for the game.
 
 /**
  * A measured stretch of milliseconds as a balanced duration.
@@ -24,23 +29,11 @@ export function duration(ms: number): Temporal.Duration {
  *
  * Wall clock rather than the monotonic one a run is measured with: this says
  * which evening a time was set on, which is a different question from how long
- * it took and is the only one a calendar can answer.
+ * it took and is the only one a calendar can answer. Kept only for what is
+ * shown as a date; a moment nobody reads off a calendar is an Instant.
  */
 export function stamp(): Temporal.ZonedDateTime {
   return Temporal.Now.zonedDateTimeISO();
-}
-
-/**
- * The stamp a time carries when nothing recorded one.
- *
- * A function rather than a constant, and this is not a style choice: shell.js
- * imports the timer on every browser and only then asks whether Temporal is
- * there, so a module here that reaches for Temporal while it is being loaded
- * would take the whole page down before it could say that the browser is too
- * old for the game.
- */
-export function epoch(): Temporal.ZonedDateTime {
-  return new Temporal.ZonedDateTime(0n, "UTC");
 }
 
 /**
@@ -91,6 +84,9 @@ export function parseDuration(value: unknown): Temporal.Duration | null {
 /**
  * A stamp read back from a file, or null if it is not one.
  *
+ * The epoch is not one either: files written before a missing stamp was null
+ * have it there instead.
+ *
  * The offset it was written with is believed over the zone's own rules: those
  * are revised, and a browser that has them differently from the one that wrote
  * the stamp would by default refuse it. The offset is what says which moment
@@ -100,9 +96,28 @@ export function parseStamp(value: unknown): Temporal.ZonedDateTime | null {
   if (typeof value !== "string") return null;
 
   try {
-    return Temporal.ZonedDateTime.from(value, { offset: "use" }).withCalendar(
-      "iso8601",
-    );
+    const when = Temporal.ZonedDateTime.from(value, { offset: "use" });
+
+    return when.epochMilliseconds === 0 ? null : when.withCalendar("iso8601");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A moment read back from a file, or null if it is not one.
+ *
+ * Files written while these were kept with their zone read the same: the
+ * offset says which moment it was, and the zone after it is passed over. The
+ * epoch is nothing here too; see parseStamp().
+ */
+export function parseInstant(value: unknown): Temporal.Instant | null {
+  if (typeof value !== "string") return null;
+
+  try {
+    const when = Temporal.Instant.from(value);
+
+    return when.epochMilliseconds === 0 ? null : when;
   } catch {
     return null;
   }
@@ -155,16 +170,13 @@ export function formatDelta(d: Temporal.Duration): string {
 }
 
 /**
- * The day a time was set on, or null where nothing wrote one down.
+ * The day a time was set on.
  *
- * The epoch is that "nothing": a split the run skipped never closed, and a
- * record written before the stamps existed never said (see records.ts). Shown
- * as the date where it was set and nothing finer - which evening a time was set on is the
- * question a stamp is kept for, and the clock time it happened at says no more
- * about the run than the duration beside it already does.
+ * Shown as the date where it was set and nothing finer - which evening a time
+ * was set on is the question a stamp is kept for, and the clock time it
+ * happened at says no more about the run than the duration beside it already
+ * does.
  */
-export function formatDay(when: Temporal.ZonedDateTime): string | null {
-  return when.epochMilliseconds === 0
-    ? null
-    : when.toPlainDate().toLocaleString();
+export function formatDay(when: Temporal.ZonedDateTime): string {
+  return when.toPlainDate().toLocaleString();
 }

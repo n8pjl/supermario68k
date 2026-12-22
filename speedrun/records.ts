@@ -13,8 +13,8 @@ import { type SplitGroup } from "./groups.ts";
 import { type Route, type RouteSplit, timedSplits } from "./route.ts";
 import {
   duration,
-  epoch,
   parseDuration,
+  parseInstant,
   parseStamp,
   shorter,
 } from "./times.ts";
@@ -31,11 +31,10 @@ export interface SplitTime {
    * while this is the evening it happened on. Nothing here reads it yet - it
    * is kept so that a run already recorded can be asked about later.
    *
-   * The epoch where there is nothing to say: a split the run skipped never
-   * closed, and a record written before this field existed never said. See
-   * `epoch()` in times.ts.
+   * Null where there is nothing to say: a split the run skipped never closed,
+   * and a record written before this field existed never said.
    */
-  readonly when: Temporal.ZonedDateTime;
+  readonly when: Temporal.Instant | null;
 }
 
 export interface RunRecord {
@@ -47,9 +46,10 @@ export interface RunRecord {
    *
    * The end rather than the start, so that every stamp kept here is the same
    * kind of thing: the moment the run or the segment it belongs to was over.
-   * The epoch where nothing recorded one.
+   * With its zone, unlike a split's, because it is shown as a date. Null where
+   * nothing recorded one.
    */
-  readonly when: Temporal.ZonedDateTime;
+  readonly when: Temporal.ZonedDateTime | null;
 }
 
 export interface RouteRecord {
@@ -284,10 +284,10 @@ function parseRun(value: unknown): RunRecord | null {
       at: split["at"] === null ? null : parseDuration(split["at"]),
       // Absent in a file written before the stamps, and absent for a split the
       // run skipped. Both mean the same thing here - nobody wrote a moment
-      // down - so both read back as the epoch rather than failing the record:
+      // down - so both read back as null rather than failing the record:
       // a time that has been kept for years is not worth throwing away over a
       // field it predates.
-      when: parseStamp(split["when"]) ?? epoch(),
+      when: parseInstant(split["when"]),
     });
   }
 
@@ -295,7 +295,7 @@ function parseRun(value: unknown): RunRecord | null {
     finished: raw["finished"] !== false,
     total,
     splits,
-    when: parseStamp(raw["when"]) ?? epoch(),
+    when: parseStamp(raw["when"]),
   };
 }
 
@@ -333,11 +333,11 @@ export function runToJSON(run: RunRecord): unknown {
   return {
     finished: run.finished,
     total: run.total.toString(),
-    when: run.when.toString(),
+    when: run.when?.toString() ?? null,
     splits: run.splits.map((split) => ({
       id: split.id,
       at: split.at?.toString() ?? null,
-      when: split.when.toString(),
+      when: split.when?.toString() ?? null,
     })),
   };
 }
