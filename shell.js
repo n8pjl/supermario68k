@@ -225,6 +225,19 @@ const practicePanel = document.getElementById("practice");
 const practiceOption = settings.elements.practice;
 const startButton = document.getElementById("start");
 
+// The platform features the port has no fallback for, and the first version of
+// each browser with them. The notice in index.html names the newest of each:
+// Chrome 144, Firefox 153, Safari 27.3. The Uint8Array base64 methods that
+// src/compat/assets.cpp saves through are older than these in all three, so
+// they are not asked after.
+const supported =
+  // What the timer and the run history keep their times in, and what a save is
+  // stamped with: Chrome 144, Firefox 139, Safari 27.3.
+  typeof Temporal !== "undefined" &&
+  // JSPI, which is what lets the game's blocking main loop run in a browser at
+  // all: Chrome 137, Firefox 153, Safari 27.
+  typeof WebAssembly.Suspending === "function";
+
 // The screens the two builds draw to, from init_calc_screen_constants() in
 // render.c, and the largest scale they are displayed at. Sizing the canvas from
 // here shows the difference between the versions while choosing, and leaves the
@@ -413,19 +426,12 @@ try {
 // report through.
 // ---------------------------------------------------------------------------
 
-// The timer holds and stores its times as Temporal.Duration, and there is no
-// sensible fallback for that, so where it is missing the option is taken away
-// rather than offered and then found not to work. Nothing else on the page
-// needs it: the game itself still runs.
-const speedrunSupported = typeof Temporal !== "undefined";
-
 let speedrun = null;
 
 // Every attempt, timed or practised, kept for reading back later; see
 // speedrun/history.ts. One of it for the page, shared by the timer and by
-// practice mode, and kept on the same terms as the timer: it stamps what it
-// keeps with Temporal, so where the timer is not offered it is not kept.
-const runHistory = speedrunSupported ? new RunHistory() : null;
+// practice mode.
+const runHistory = new RunHistory();
 
 // Built on first use and kept afterwards, so the times of a run just finished
 // are still on the page when the menu comes back, and so that turning the
@@ -468,9 +474,12 @@ function showSpeedrun(wanted) {
   fitCanvas();
 }
 
-if (!speedrunSupported) {
+// Where the game cannot run, a panel remembered from when it could is not
+// built: the timer's would throw without Temporal, before the page got as far
+// as saying what is wrong.
+if (!supported) {
   speedrunOption.checked = false;
-  document.getElementById("speedrun-option").hidden = true;
+  practiceOption.checked = false;
 }
 
 // Shown as soon as it is asked for rather than when the game starts, so the
@@ -501,10 +510,7 @@ let practice = null;
 
 function showPractice(wanted) {
   if (wanted && !practice) {
-    practice = new Practice(
-      practicePanel,
-      runHistory ? () => runHistory.export() : null,
-    );
+    practice = new Practice(practicePanel, () => runHistory.export());
   }
 
   practicePanel.hidden = !wanted;
@@ -1495,16 +1501,10 @@ function watchGamepadStart() {
   listenForGamepadStart(gamepadStart.signal);
 }
 
-// The two platform features the port has no fallback for: JSPI, which is what
-// lets the game's blocking main loop run in a browser at all, and the
-// Uint8Array base64 methods that compat/tios.c saves through. Replacing the
-// menu with the notice rather than hiding it takes the Start button - and the
-// gamepad's START, which submits the same form - out of reach as well.
-if (
-  typeof WebAssembly.Suspending !== "function" ||
-  typeof Uint8Array.fromBase64 !== "function" ||
-  typeof Uint8Array.prototype.toBase64 !== "function"
-) {
+// Replacing the menu with the notice rather than hiding it takes the Start
+// button - and the gamepad's START, which submits the same form - out of reach
+// as well.
+if (!supported) {
   settings.replaceWith(unsupported);
   unsupported.hidden = false;
 } else {
@@ -1657,7 +1657,7 @@ function startGame(playback = null) {
       ? watched
       : timer
         ? (event) => timer.handle(event)
-        : room && runHistory
+        : room
           ? (event) => runHistory.practice(event)
           : undefined,
     // Polled from the world map, and answered with a warp, a powerup or an item
@@ -1676,7 +1676,7 @@ function startGame(playback = null) {
       // Whatever the game left open is over now, whether or not it said so:
       // a practice game from a save never goes back through a new game's
       // return to the menu.
-      runHistory?.end();
+      runHistory.end();
       keys.abort();
       pressedCodes.clear();
       clearTouchActions();

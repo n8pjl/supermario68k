@@ -243,7 +243,7 @@ bool Asset_save(struct asset *a, const void *data, size_t size)
 				version: $3,
 				name: name,
 				data: b64,
-				saved: new Date().toISOString(),
+				saved: Temporal.Now.instant().toString({ smallestUnit: "millisecond" }),
 			}));
 		} catch {}
 			// clang-format on

@@ -244,7 +244,7 @@ export type ExportHistory = () => Promise<string>;
 export class Practice {
   readonly #root: HTMLElement;
   readonly #state = element("p", "practice-state");
-  readonly #exportHistory: ExportHistory | null;
+  readonly #exportHistory: ExportHistory;
 
   // The controls, built where they are declared: every one of them is read or
   // written after the build, and a field assigned in a helper the constructor
@@ -295,11 +295,7 @@ export class Practice {
   // How many worlds the levelset has, once the game has said.
   #worlds = DEFAULT_WORLDS;
 
-  /**
-   * `exportHistory` is null where there is no history being kept - it needs
-   * Temporal, the same as the timer - and the panel then offers no export.
-   */
-  constructor(root: HTMLElement, exportHistory: ExportHistory | null = null) {
+  constructor(root: HTMLElement, exportHistory: ExportHistory) {
     this.#root = root;
     this.#exportHistory = exportHistory;
     this.#build();
@@ -365,9 +361,7 @@ export class Practice {
 
     this.#root.append(header, this.#mapSection(), this.#marioSection());
 
-    if (this.#exportHistory !== null) {
-      this.#root.append(this.#historySection(this.#exportHistory));
-    }
+    this.#root.append(this.#historySection(this.#exportHistory));
   }
 
   /**
