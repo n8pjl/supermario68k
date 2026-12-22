@@ -18,6 +18,7 @@ import { SpeedrunPanel } from "./panel.ts";
 import { type Route } from "./route.ts";
 import { SpeedrunStore } from "./store.ts";
 import { SpeedrunTimer } from "./timer.ts";
+import { stamp } from "./times.ts";
 
 export { type GameEvent } from "./events.ts";
 export { type MovieHooks } from "./manage.ts";
@@ -168,7 +169,7 @@ export class Speedrun {
       // were attempting before they started - and filed elsewhere only if the
       // run turned out not to obey it.
       const recorded = this.#timer.takeRecording(
-        `Recorded ${new Date().toLocaleDateString()}`,
+        `Recorded ${stamp().toPlainDate().toLocaleString()}`,
       );
 
       this.#history.end(run, recorded?.route.id);

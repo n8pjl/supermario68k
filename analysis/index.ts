@@ -27,6 +27,7 @@ import { CATEGORIES, category, isCategoryId } from "../speedrun/category.ts";
 import { type GameEvent } from "../speedrun/events.ts";
 import { HISTORY_CHANNEL, readHistory } from "../speedrun/history.ts";
 import { SpeedrunStore } from "../speedrun/store.ts";
+import { daysAgo } from "../speedrun/times.ts";
 import { type Attempt, parseAttempt, parseLines, span } from "./attempts.ts";
 import {
   type Strip,
@@ -90,8 +91,9 @@ function played(ms: number): string {
     : `${Math.trunc(minutes / 60)} h ${minutes % 60} min`;
 }
 
+/** When an attempt started, by the clock where it was played. */
 function day(attempt: Attempt): string {
-  return new Date(attempt.started.epochMilliseconds).toLocaleString(undefined, {
+  return attempt.started.toLocaleString(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
   });
@@ -193,7 +195,7 @@ function everything(): Attempt[] {
 }
 
 function filtered(all: readonly Attempt[]): Attempt[] {
-  const since = filters.days === 0 ? -Infinity : Date.now() - filters.days * 86_400_000;
+  const since = filters.days === 0 ? -Infinity : daysAgo(filters.days);
 
   return all.filter(
     (a) =>
@@ -355,7 +357,7 @@ function drawProgress(attempts: readonly Attempt[]): void {
   }
 
   const points = finished.map((a) => ({
-    when: a.started.epochMilliseconds,
+    when: a.started,
     value: a.total!,
     lines: [clock(a.total!), day(a), routeName(a.route)],
   }));

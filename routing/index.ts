@@ -25,6 +25,7 @@ import { CATEGORIES, category, isCategoryId } from "../speedrun/category.ts";
 import { type Power } from "../speedrun/events.ts";
 import { HISTORY_CHANNEL, readHistory } from "../speedrun/history.ts";
 import { levelName, monsterName } from "../speedrun/names.ts";
+import { daysAgo, daysSince } from "../speedrun/times.ts";
 import { type Attempt, parseAttempt, parseLines } from "../analysis/attempts.ts";
 import { clock } from "../analysis/charts.ts";
 import { type Visit, visitsOf as cutIntoVisits } from "../analysis/visits.ts";
@@ -132,7 +133,7 @@ function attempts(): Attempt[] {
   const all = new Map(local);
   for (const [id, a] of opened) all.set(id, a);
 
-  const since = days === 0 ? -Infinity : Date.now() - days * 86_400_000;
+  const since = days === 0 ? -Infinity : daysAgo(days);
   return [...all.values()]
     .filter((a) => a.started.epochMilliseconds >= since && (withPractice || a.mode !== "practice"))
     .sort((a, b) => a.started.epochMilliseconds - b.started.epochMilliseconds);
@@ -424,9 +425,8 @@ function weaknesses(place: string, key: string, costed?: Costed): string[] {
     if (s.practice === s.clears + s.deaths) out.push("practice only");
     if (s.spread !== null && s.spread > 0.25) out.push(`times vary: middle half spans ${Math.round(s.spread * 100)}%`);
     if (s.exitsSeen < s.clears / 2) out.push("what it leaves you as is mostly estimated from hits");
-    if (s.newest !== null && Date.now() - s.newest > 60 * 86_400_000) {
-      out.push(`last played ${Math.round((Date.now() - s.newest) / 86_400_000)} days ago`);
-    }
+    const idle = s.newest === null ? 0 : daysSince(s.newest);
+    if (idle > 60) out.push(`last played ${idle} days ago`);
   }
   return out;
 }

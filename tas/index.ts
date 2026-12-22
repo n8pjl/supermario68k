@@ -334,7 +334,10 @@ function levelTime(s: Session, segment: Segment): string | null {
   }
   const from = s.clock[start];
   const to = s.clock[end];
-  return from === undefined || to === undefined ? null : formatDuration(duration(to - from));
+  if (from === undefined || to === undefined) return null;
+  const ms = to - from;
+  // NaN past a frame whose time was never kept; see Session.runTime().
+  return Number.isNaN(ms) ? null : formatDuration(duration(ms));
 }
 
 function drawLevels(s: Session, segments: readonly Segment[], current: number): void {

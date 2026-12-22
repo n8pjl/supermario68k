@@ -77,7 +77,8 @@ function hoverable(el: SVGElement, lines: readonly string[]): void {
  * unit given, from a tick at or under lo to one at or over hi.
  */
 function ticks(lo: number, hi: number, count: number, unit = 1): number[] {
-  const raw = Math.max(hi - lo, unit) / unit / count;
+  // Never under one unit: a step of half a second labels each second twice.
+  const raw = Math.max((hi - lo) / unit / count, 1);
   const pow = 10 ** Math.floor(Math.log10(raw));
   const step = ([1, 2, 5, 10].find((m) => m * pow >= raw) ?? 10) * pow * unit;
   const out: number[] = [];
@@ -123,8 +124,7 @@ function frame(host: HTMLElement, hostWidth: number, height: number, label: stri
 }
 
 export interface TimePoint {
-  /** Epoch milliseconds. */
-  readonly when: number;
+  readonly when: Temporal.ZonedDateTime;
   readonly value: number;
   readonly lines: readonly string[];
 }
@@ -150,9 +150,12 @@ export function progressChart(
   const yTicks = timeTicks(Math.max(0, lo - pad), hi + pad, 5);
   const y0 = yTicks[0]!;
   const y1 = yTicks.at(-1)!;
-  const t0 = points[0]!.when;
-  const t1 = points.at(-1)!.when;
-  const x = (t: number) => m.left + (t1 === t0 ? w / 2 : ((t - t0) / (t1 - t0)) * w);
+  const first = points[0]!.when;
+  const last = points.at(-1)!.when;
+  const t0 = first.epochMilliseconds;
+  const t1 = last.epochMilliseconds;
+  const x = (when: Temporal.ZonedDateTime) =>
+    m.left + (t1 === t0 ? w / 2 : ((when.epochMilliseconds - t0) / (t1 - t0)) * w);
   const y = (v: number) => m.top + h - ((v - y0) / (y1 - y0)) * h;
 
   const grid = svg("g", { class: "grid" }, root);
@@ -161,10 +164,10 @@ export function progressChart(
     text(grid, m.left - 8, y(t) + 4, shortClock(t), { "text-anchor": "end" });
   }
 
-  const days = [t0, t1].filter((t, i, all) => all.indexOf(t) === i);
-  for (const t of days) {
-    text(grid, x(t), height - 8, new Date(t).toLocaleDateString(), {
-      "text-anchor": t === t0 && days.length > 1 ? "start" : "end",
+  const days = t0 === t1 ? [first] : [first, last];
+  for (const when of days) {
+    text(grid, x(when), height - 8, when.toPlainDate().toLocaleString(), {
+      "text-anchor": when === first && days.length > 1 ? "start" : "end",
     });
   }
 
@@ -176,7 +179,7 @@ export function progressChart(
       best = p.value;
     }
   }
-  path += `H${x(t1)}`;
+  path += `H${x(last)}`;
   svg("path", { d: path, class: "line series-2" }, root);
 
   for (const p of points) {
